@@ -28,13 +28,13 @@
 
 ## Research and data provenance
 
-`input/snapshot.json` is the exact sealed competition dataset: 758 protocols, 40 watchlist slugs and snapshot date **2026-11-14**. Its values and identifiers are not replaced with live measurements. The parser preserves the source's `mcap_usd: -1` sentinel in `raw_mcap_usd` and treats it as unknown for analysis.
+`input/snapshot.json.gz` is a lossless gzip of the exact sealed competition dataset: 758 protocols, 40 watchlist slugs and snapshot date **2026-11-14**. Decompression reproduces the original bytes and SHA-256 recorded in `input/README.md`. Values and identifiers are not replaced with live measurements. The parser preserves the source's `mcap_usd: -1` sentinel in `raw_mcap_usd` and treats it as unknown for analysis.
 
-`research/defillama-enrichment.json` was fetched from the public DefiLlama bulk endpoint `https://api.llama.fi/protocols` on **2026-12-01**. Its recorded SHA-256 identifies the exact raw response. The enrichment matched 755 snapshot slugs; `drakewell`, `marginfi-lst` and `project-0` were not found in that response. It preserves source-reported URL, description, category, chains, current token metadata and prior names. A DefiLlama URL is a source lead, not automatically authenticated as the protocol's official domain. The bulk response did not provide parent-protocol relationships. Current enrichment TVL, market cap and change fields are explicitly excluded and never overwrite snapshot metrics.
+`research/defillama-enrichment.json.gz` is a lossless compressed research file fetched from the public DefiLlama bulk endpoint `https://api.llama.fi/protocols` on **2026-12-01**. Its recorded SHA-256 identifies the exact raw response. The enrichment matched 755 snapshot slugs; `drakewell`, `marginfi-lst` and `project-0` were not found in that response. It preserves source-reported URL, description, category, chains, current token metadata and prior names. A DefiLlama URL is a source lead, not automatically authenticated as the protocol's official domain. The bulk response did not provide parent-protocol relationships. Current enrichment TVL, market cap and change fields are explicitly excluded and never overwrite snapshot metrics.
 
-`research/watchlist-site-audit.json` records direct HTTP fetches for all **40/40** directory-reported watchlist URLs on **2026-12-01**: 38 returned 2xx/3xx and 2 returned 4xx. It stores status, final URL, page title/heading, a bounded page-text excerpt and exact-body SHA-256. This is only a dated accessibility/content pass: the directory does not authenticate those domains, and a successful homepage fetch is not a token audit.
+`research/watchlist-site-audit.json.gz` records direct HTTP fetches for all **40/40** directory-reported watchlist URLs on **2026-12-01**: 38 returned 2xx/3xx and 2 returned 4xx. It stores status, final URL, page title/heading, a bounded page-text excerpt and exact-body SHA-256. This is only a dated accessibility/content pass: the directory does not authenticate those domains, and a successful homepage fetch is not a token audit.
 
-`research/primary-evidence.json` records seven dated protocol-specific primary-source reviews as of **2026-12-01** with claim-level sources, confidence, limitations and next actions. **Seven of 40 mandatory rows have focused primary-source token-role review**; the other watchlist rows retain unresolved questions. The homepage fetches do not fill that verification gap, and no negative token claim is inferred from missing research. Relevant official references include:
+`research/primary-evidence.json.gz` records seven dated protocol-specific primary-source reviews as of **2026-12-01** with claim-level sources, confidence, limitations and next actions. **Seven of 40 mandatory rows have focused primary-source token-role review**; the other watchlist rows retain unresolved questions. The homepage fetches do not fill that verification gap, and no negative token claim is inferred from missing research. Relevant official references include:
 
 - Bittensor's [dTAO whitepaper](https://www.bittensor.com/dtao-whitepaper) and [emissions documentation](https://www.bittensor.com/docs/concepts/emissions).
 - Plume's [vault product](https://www.plume.org/vaults), [PLUME documentation](https://docs.plume.org/plume/tokens/plume-usdplume) and [pETH documentation](https://docs.plume.org/plume/tokens/plume-peth).
@@ -73,10 +73,10 @@ npm ci
 npm run typecheck
 npm run test:model
 npm run dashboard:build
-node --experimental-strip-types main.ts --input input/snapshot.json --output out
+node --experimental-strip-types main.ts --input input/snapshot.json.gz --output out
 ```
 
-The main build expects the three real screenshots in `screenshots/`, validates the board, writes `out/board.json`, `out/data.js`, the offline dashboard and a dossier. The generated `data.js` is deterministic browser payload from the sealed input and frozen research files; the committed root `data.js` sits beside `dashboard/index.html` so the dashboard opens offline. `research/fetch-enrichment.mjs` is a **build-time live retrieval tool**; do not run it for a deterministic rebuild unless intentionally replacing the frozen enrichment and documenting the new date/hash.
+The main build expects the three real screenshots in `screenshots/`, validates the board, writes compact `out/board.json`, `out/data.js`, the offline dashboard and a dossier. The generated `data.js` is deterministic browser payload from the sealed input and frozen research files; the committed root `data.js` sits beside `dashboard/index.html` so the dashboard opens offline. The snapshot and frozen enrichment/evidence JSON files are losslessly gzip-compressed in the repository; `main.ts` decompresses them using Node's standard library. `research/fetch-enrichment.mjs` is a **build-time live retrieval tool**; do not run it for a deterministic rebuild unless intentionally replacing the frozen enrichment and documenting the new date/hash.
 
 Open `dashboard/index.html` directly for the committed offline dashboard. The adjacent `data.js` contains the precomputed static dataset. There is no wallet connection or runtime network access.
 
@@ -96,7 +96,7 @@ node cli/makefun.mjs check --kit "$MAKEFUN_KIT" --repo . --transcripts "$TRANSCR
 
 - `main.ts`: strict snapshot and enrichment validation, deterministic board build, board checks, static asset copy and dossier generation through the unchanged official vendor utility.
 - `lib/model.ts`: validation, seven-state ontology, evidence-aware POIS, paired peer cohorts, sensitivity valuation and category-specific participation plans.
-- `research/`: frozen public metadata enrichment and dated primary-source evidence. `input/snapshot.json` remains sealed.
+- `research/`: frozen public metadata enrichment and dated primary-source evidence. `input/snapshot.json.gz` decompresses byte-for-byte to the sealed snapshot.
 - `src/dashboard/`: readable authored HTML, CSS and JavaScript. `scripts/build-dashboard.mjs` produces compact shipped assets in `dashboard/`.
 - `tests/model.test.ts` and `tests/browser-qa.mjs`: parser/model/board and real-browser regression tests.
 - `vendor/makefun-board.ts`: exact official starter-kit utility copy.

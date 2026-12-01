@@ -1,6 +1,6 @@
 # The token-radar snapshot
 
-`snapshot.json` in this directory is the frozen protocol data your entry reads. The house fetched it once from DefiLlama's public API, when it built this competition's input, and every run of your entry and the grade itself read the same bytes. It does not move under you and it is not updated: treat it as read-only.
+`snapshot.json.gz` in this directory is the frozen protocol data your entry reads. It is a lossless gzip of the official `snapshot.json`; decompressing it reproduces the exact sealed input bytes (SHA-256 `42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393`). The house fetched it once from DefiLlama's public API, when it built this competition's input, and every run of your entry and the grade itself read the same bytes. It does not move under you and it is not updated: treat it as read-only.
 
 The `source` field names the endpoint and the exact fetch time; `as_of` is that fetch's UTC date.
 

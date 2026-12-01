@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { buildRadar, parseSnapshot, boardIssue, type PrimaryRecord, type PrimaryEvidence } from '../lib/model.ts';
 
-const raw=readFileSync(new URL('../input/snapshot.json',import.meta.url),'utf8');
+const raw=gunzipSync(readFileSync(new URL('../input/snapshot.json.gz',import.meta.url))).toString('utf8');
 const snapshot=parseSnapshot(raw);
-const enrichment=JSON.parse(readFileSync(new URL('../research/defillama-enrichment.json',import.meta.url),'utf8'));
-const primary=JSON.parse(readFileSync(new URL('../research/primary-evidence.json',import.meta.url),'utf8')) as PrimaryEvidence;
+const enrichment=JSON.parse(gunzipSync(readFileSync(new URL('../research/defillama-enrichment.json.gz',import.meta.url))).toString('utf8'));
+const primary=JSON.parse(gunzipSync(readFileSync(new URL('../research/primary-evidence.json.gz',import.meta.url))).toString('utf8')) as PrimaryEvidence;
 const radar=buildRadar(snapshot,enrichment,primary);
 
 test('preserves the complete sealed 758-record snapshot, 40 watchlist slugs, and missing-value sentinel',()=>{
@@ -106,7 +107,7 @@ test('category workflows keep Bitcoin infrastructure distinctions and excluded a
 });
 
 test('all mandatory homepage fetches are dated accessibility evidence, not token audits',()=>{
-  const audit=JSON.parse(readFileSync(new URL('../research/watchlist-site-audit.json',import.meta.url),'utf8'));
+  const audit=JSON.parse(gunzipSync(readFileSync(new URL('../research/watchlist-site-audit.json.gz',import.meta.url))).toString('utf8'));
   assert.equal(audit.records.length,40);assert.equal(audit.retrieved_date,'2026-12-01');assert.ok(audit.records.every((r:any)=>r.domain_authentication.includes('does not independently authenticate')));
   const joined=buildRadar(snapshot,enrichment,primary,audit);assert.equal(joined.research.watchlist_page_fetches,40);assert.equal(joined.research.watchlist_page_successes,38);assert.equal(joined.research.watchlist_page_blocked,2);
   assert.ok(joined.protocols.filter(p=>p.watchlist).every(p=>p.source_review));

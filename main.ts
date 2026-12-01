@@ -2,10 +2,12 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { boardIssue, buildRadar, parseSnapshot, safeScript, type Enrichment, type PrimaryEvidence, type WatchlistAudit } from './lib/model.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const root = dirname(fileURLToPath(import.meta.url));
+function readJson<T>(path:string):T { const bytes=readFileSync(path);return JSON.parse(path.endsWith('.gz')?gunzipSync(bytes).toString('utf8'):bytes.toString('utf8')) as T; }
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
   if (i >= 0 && process.argv[i + 1]) return process.argv[i + 1]!;
@@ -13,16 +15,18 @@ function arg(name: string, fallback: string): string {
   return eq ? eq.slice(name.length + 3) : fallback;
 }
 const inputArg = arg('input', '/input');
-const input = inputArg.endsWith('.json') ? inputArg : join(inputArg, 'snapshot.json');
+let input = inputArg.endsWith('.json') || inputArg.endsWith('.json.gz') ? inputArg : join(inputArg, 'snapshot.json');
+if(!existsSync(input)&&existsSync(`${input}.gz`))input=`${input}.gz`;
 const out = resolve(arg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output'));
 if (!existsSync(input)) {
   process.stderr.write(`Placid Relay: snapshot not found at ${input}. Pass --input <snapshot.json|directory>.\n`);
   process.exit(2);
 }
-const snapshot = parseSnapshot(readFileSync(input, 'utf8'));
-const enrichment = JSON.parse(readFileSync(join(root,'research/defillama-enrichment.json'),'utf8')) as Enrichment;
-const primary = JSON.parse(readFileSync(join(root,'research/primary-evidence.json'),'utf8')) as PrimaryEvidence;
-const siteAudit = JSON.parse(readFileSync(join(root,'research/watchlist-site-audit.json'),'utf8')) as WatchlistAudit;
+const snapshotBytes=input.endsWith('.gz')?gunzipSync(readFileSync(input)):readFileSync(input);
+const snapshot = parseSnapshot(snapshotBytes.toString('utf8'));
+const enrichment = readJson<Enrichment>(join(root,'research/defillama-enrichment.json.gz'));
+const primary = readJson<PrimaryEvidence>(join(root,'research/primary-evidence.json.gz'));
+const siteAudit = readJson<WatchlistAudit>(join(root,'research/watchlist-site-audit.json.gz'));
 if(enrichment.schema!=='placid-relay/defillama-enrichment-v1'||typeof enrichment.source!=='string'||!/^https:\/\//.test(enrichment.source)||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(enrichment.retrieved_at)||!/^([a-f0-9]{64})$/.test(enrichment.raw_response_sha256))throw new Error('Research enrichment provenance is invalid.');
 if(enrichment.rows.length!==snapshot.protocols.length||enrichment.snapshot_records!==snapshot.protocols.length)throw new Error('Research enrichment must cover each sealed snapshot slug exactly once.');
 if(enrichment.matched_records+enrichment.unmatched_slugs.length!==snapshot.protocols.length)throw new Error('Research enrichment coverage counts do not reconcile.');
@@ -37,8 +41,8 @@ if (issue) { process.stderr.write(`Placid Relay: board rejected: ${issue}\n`); p
 mkdirSync(out, { recursive: true, mode: 0o755 });
 mkdirSync(join(out, 'dashboard'), { recursive: true, mode: 0o755 });
 mkdirSync(join(out, 'screenshots'), { recursive: true, mode: 0o755 });
-const snapshotHash=createHash('sha256').update(readFileSync(input)).digest('hex');
-writeFileSync(join(out, 'board.json'), `${JSON.stringify({ schema: 'placid-relay/board-v1', as_of: snapshot.as_of, source: snapshot.source, snapshot_json_sha256:snapshotHash, universe:{protocols:radar.summary.total,ranked_rows:radar.summary.board_rows,screened_leads:radar.summary.candidates,watchlist_covered:radar.summary.watchlist_covered,watchlist_size:snapshot.watchlist.length}, research:radar.research,summary:radar.summary,methodology:radar.model, rows: radar.board.map((p, i) => ({ ...p, rank: i + 1, implied_value_usd: p.value_usd })) }, null, 2)}\n`, { mode: 0o644 });
+const snapshotHash=createHash('sha256').update(snapshotBytes).digest('hex');
+writeFileSync(join(out, 'board.json'), `${JSON.stringify({ schema: 'placid-relay/board-v1', as_of: snapshot.as_of, source: snapshot.source, snapshot_json_sha256:snapshotHash, universe:{protocols:radar.summary.total,ranked_rows:radar.summary.board_rows,screened_leads:radar.summary.candidates,watchlist_covered:radar.summary.watchlist_covered,watchlist_size:snapshot.watchlist.length}, research:radar.research,summary:radar.summary,methodology:radar.model, rows: radar.board.map((p, i) => ({ ...p, rank: i + 1, implied_value_usd: p.value_usd })) })}\n`, { mode: 0o644 });
 writeFileSync(join(out, 'data.js'), safeScript(radar), { mode: 0o644 });
 function copyTree(from: string, to: string): string[] {
   mkdirSync(to, { recursive: true, mode: 0o755 });
