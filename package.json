@@ -1,0 +1,25 @@
+{
+  "name": "placid-relay",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Offline-first evidence-aware DeFi launch research radar",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution Bundler --allowImportingTsExtensions --types node --skipLibCheck main.ts lib/model.ts vendor/makefun-board.ts tests/model.test.ts",
+    "test:model": "node --experimental-strip-types --test tests/model.test.ts",
+    "dashboard:build": "node scripts/build-dashboard.mjs",
+    "qa:browser": "node tests/browser-qa.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "clean-css": "5.3.3",
+    "html-minifier-terser": "7.2.0",
+    "playwright-core": "1.56.1",
+    "terser": "5.51.4",
+    "typescript": "7.0.2"
+  },
+  "type": "module"
+}
