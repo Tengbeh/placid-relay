@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { buildRadar, parseSnapshot, boardIssue, type PrimaryRecord, type PrimaryEvidence } from '../lib/model.ts';
+import { buildRadar, diagnoseValuation, parseSnapshot, boardIssue, type PrimaryRecord, type PrimaryEvidence } from '../lib/model.ts';
 
 const raw=gunzipSync(readFileSync(new URL('../input/snapshot.json.gz',import.meta.url))).toString('utf8');
 const snapshot=parseSnapshot(raw);
@@ -55,7 +55,8 @@ test('primary source research classifies native, governance, wrapper, staking an
   const mezo=radar.protocols.find(p=>p.slug==='mezo-earn')!;assert.equal(mezo.ontology,'native-traded');assert.equal(mezo.candidate,false);assert.match(mezo.opportunity_status,/excluded-existing/);assert.deepEqual(mezo.primary_evidence?.related_assets?.map(a=>a.symbol),['MEZO','veMEZO','veBTC','MUSD']);assert.match(mezo.primary_evidence?.unresolved.join(' ')??'',/Current MEZO market listings/);
   const bitlayer=radar.protocols.find(p=>p.slug==='bitlayer-ybtc-family')!;assert.equal(bitlayer.ontology,'wrapped-bridged');assert.equal(bitlayer.candidate,false);assert.match(bitlayer.opportunity_status,/excluded-existing/);assert.deepEqual(bitlayer.primary_evidence?.related_assets?.map(a=>a.symbol),['YBTC.B','YBTC','Bitlayer Native BTC']);assert.match(bitlayer.primary_evidence?.unresolved.join(' ')??'',/bridge notice/);assert.ok(bitlayer.farm_plan.steps.every(s=>!/bridge|deposit/i.test(s.text)));
   const curvance=radar.protocols.find(p=>p.slug==='curvance')!;assert.equal(curvance.ontology,'uncertain');assert.equal(curvance.candidate,false);assert.match(curvance.opportunity_status,/token-status-conflict/);assert.match(curvance.primary_evidence?.token_status??'',/22 Nov 2025/);assert.match(curvance.primary_evidence?.token_status??'',/current documentation calls CVE/);assert.equal(curvance.farm_plan.steps.some(s=>/wallet|connect|deposit/i.test(s.text)),false);
-  for(const p of [dtao,plume,usdd,light,lido,cbeth,wbtc,mezo,bitlayer,curvance])assert.ok(p.source_references.some(r=>r.uri.startsWith('https://'))&&p.verification_date==='2026-12-01');
+  const bitfi=radar.protocols.find(p=>p.slug==='bitfi-basis')!;assert.equal(bitfi.ontology,'native-traded');assert.equal(bitfi.candidate,false);assert.match(bitfi.opportunity_status,/excluded-existing/);assert.deepEqual(bitfi.primary_evidence?.related_assets?.map(a=>a.symbol),['BFI','bfUSD','hbfUSD / pbfUSD','bfBTC']);assert.match(bitfi.primary_evidence?.token_status??'',/20 Nov 2026/);assert.match(bitfi.primary_evidence?.unresolved.join(' ')??'',/predates the 20 Nov 2026/);assert.ok(bitfi.farm_plan.steps.every(s=>!/claim|connect wallet|deposit/i.test(s.text)));
+  for(const p of [dtao,plume,usdd,light,lido,cbeth,wbtc,mezo,bitlayer,curvance,bitfi])assert.ok(p.source_references.some(r=>r.uri.startsWith('https://'))&&p.verification_date==='2026-12-01');
 });
 
 test('all seven ontology classes have evidence-gated handling; lexical clues alone remain uncertain',()=>{
@@ -93,6 +94,15 @@ test('comparable peers retain slug-ratio associations under shuffled input; spar
   const b=shuffled.board.find(p=>p.slug===a.slug)!;assert.deepEqual(a.comparable.peer_slugs,b.comparable.peer_slugs);assert.deepEqual(a.comparable.peer_ratios,b.comparable.peer_ratios);
   const two=snapshot.protocols.filter(p=>p.category&&p.gecko_id&&p.symbol&&p.tvl_usd>0&&p.mcap_usd&&p.mcap_usd>0).slice(0,2);if(two.length===2){const small=buildRadar({...snapshot,protocols:two,watchlist:[]});assert.ok(small.protocols.every(p=>p.comparable.excluded_outliers.length===0));}
   assert.ok(radar.protocols.every(p=>p.value_label.includes('market-cap proxy')));assert.ok(radar.protocols.every(p=>p.scenarios.conservative>0&&p.scenarios.base>0&&p.scenarios.bull>0));
+});
+
+test('valuation diagnostic holds out complete gecko-id families, deduplicates peers, and compares both methods on identical rows',()=>{
+  const base=snapshot.protocols[0]!;const tokens=Array.from({length:7},(_,i)=>({...base,slug:`token-${i}`,name:`Token ${i}`,category:'Lending',chains:['Ethereum'],tvl_usd:10_000_000,mcap_usd:(i+1)*10_000_000,gecko_id:`gecko-${i}`,symbol:`T${i}`}));
+  tokens.push({...tokens[3]!,slug:'zz-token-3-duplicate'});
+  const fixture={...snapshot,protocols:tokens,watchlist:[]};const report=diagnoseValuation(fixture),reversed=diagnoseValuation({...fixture,protocols:[...tokens].reverse()});
+  assert.deepEqual(report,reversed);assert.equal(report.eligible_snapshot_records,8);assert.equal(report.unique_token_families,7);assert.deepEqual(report.deduplicated_slugs,['zz-token-3-duplicate']);assert.equal(report.category_median.n,report.global_median_baseline_same_heldouts.n);assert.equal(report.category_median.n,7);
+  for(const row of report.evaluations){assert.ok(row.category_peer_pairs.every(p=>p.gecko_id!==row.gecko_id));assert.ok(row.global_peer_pairs.every(p=>p.gecko_id!==row.gecko_id));assert.equal(row.category_peer_count,row.category_peer_pairs.length);assert.equal(row.global_peer_count,row.global_peer_pairs.length);assert.ok(row.category_peer_pairs.every(p=>Math.abs(p.ratio-tokens.find(x=>x.slug===p.slug)!.mcap_usd!/tokens.find(x=>x.slug===p.slug)!.tvl_usd)<1e-8));}
+  assert.ok(report.category_median.median_absolute_log_error!==null&&report.category_median.typical_multiplicative_error!==null);assert.match(report.predictand,/not FDV/);assert.match(report.limitations.join(' '),/not a temporal out-of-sample/);
 });
 
 test('unknown listing age is not imputed and value ranges are sensitivities, not CIs',()=>{

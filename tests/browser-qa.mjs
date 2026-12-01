@@ -13,9 +13,9 @@ const page=await context.newPage();const errors=[],remote=[];
 page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(/^https?:/.test(r.url()))remote.push(r.url());});
 await context.setOffline(true);await page.goto(html);await page.waitForTimeout(200);
 assert.equal(await page.locator('#metric-total').innerText(),'758');
-assert.equal(await page.locator('#metric-candidates').innerText(),'176');
+assert.equal(await page.locator('#metric-candidates').innerText(),'175');
 assert.equal(await page.locator('#metric-tokenless').innerText(),'0');
-assert.equal(await page.locator('#metric-existing').innerText(),'7');
+assert.equal(await page.locator('#metric-existing').innerText(),'8');
 assert.equal(await page.locator('#metric-high-confidence').innerText(),'0');
 assert.equal(await page.locator('#result-count').innerText(),'758');
 for(const id of ['score-chart','category-chart','chain-chart','tvl-chart','scatter-chart','scenario-chart','farming-chart'])assert.ok(await page.locator(`#${id}`).count());
@@ -60,5 +60,5 @@ if(process.argv.includes('--capture')){
   for(const f of ['01-board.png','02-protocol-detail.png','03-filtered-view.png']){const st=await stat(join(shots,f));assert.ok(st.size<=524288,`${f} exceeds 512 KiB: ${st.size}`);}
 }
 assert.equal(errors.length,0,errors.join('\n'));assert.deepEqual(remote,[]);
-console.log(JSON.stringify({records:data.length,leadScreens:176,sort:'ascending/descending TVL verified against complete universe',multiFilters:'chain/category OR within groups, AND across groups',scoreRange:'min/max',exports:'filtered JSON and formula-safe CSV content verified',detail:'keyboard open, Escape close, focus trap/return',planner:'favorites/tasks/budgets/notes persisted',storage:'malformed, wrong-shaped, and unknown-slug state handled',offline:true,mobileHorizontalOverflow:overflow,remoteRequests:remote.length,consoleErrors:errors.length,screenshots:process.argv.includes('--capture')?3:0},null,2));
+console.log(JSON.stringify({records:data.length,leadScreens:175,sort:'ascending/descending TVL verified against complete universe',multiFilters:'chain/category OR within groups, AND across groups',scoreRange:'min/max',exports:'filtered JSON and formula-safe CSV content verified',detail:'keyboard open, Escape close, focus trap/return',planner:'favorites/tasks/budgets/notes persisted',storage:'malformed, wrong-shaped, and unknown-slug state handled',offline:true,mobileHorizontalOverflow:overflow,remoteRequests:remote.length,consoleErrors:errors.length,screenshots:process.argv.includes('--capture')?3:0},null,2));
 await browser.close();
